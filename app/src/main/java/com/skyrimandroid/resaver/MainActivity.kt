@@ -49,6 +49,10 @@ class MainActivity : AppCompatActivity() {
     private var cleanPromptSave by mutableStateOf<SaveFile?>(null)
     private var cleanPromptBody by mutableStateOf("")
 
+    // Dismissed once per launch, so a refusal does not turn into a nag.
+    private var storagePromptDismissed by mutableStateOf(false)
+    private var detectingFolder by mutableStateOf(false)
+
     private var loaded: SaveFile? = null
     private var pendingPick = false
     private val sessionLog = StringBuilder()
@@ -117,6 +121,10 @@ class MainActivity : AppCompatActivity() {
                         statusText = statusText,
                         logText = logText,
                         onGrantStorage = { StoragePaths.requestAllFilesAccess(this) },
+                        onChooseFolder = {
+                            pendingPick = false
+                            directoryPicker.launch(null)
+                        },
                         onSelectSave = { index ->
                             selectedSaveIndex = index
                             saveFiles.getOrNull(index)?.let { loadSave(it) }
@@ -178,11 +186,22 @@ class MainActivity : AppCompatActivity() {
                         onDismiss = { cleanPromptSave = null }
                     )
                 }
-            }
-        }
 
-        if (savesFolderPath != null) {
-            scanSaves()
+                if (!storageGranted && !storagePromptDismissed) {
+                    SuiteAlertDialog(
+                        title = "All files access",
+                        body = "Saves live in a real folder on shared storage. ReSaver needs all files access to read the .ess and to write the cleaned save back with a backup.\n\n" +
+                            "Grant it now and ReSaver will look for your saves folder automatically.",
+                        confirmLabel = "Grant access",
+                        dismissLabel = "Not now",
+                        onConfirm = {
+                            storagePromptDismissed = true
+                            StoragePaths.requestAllFilesAccess(this)
+                        },
+                        onDismiss = { storagePromptDismissed = true }
+                    )
+                }
+            }
         }
     }
 
@@ -196,9 +215,52 @@ class MainActivity : AppCompatActivity() {
     /* --------------------------------------------------------------------- */
 
     private fun refreshStorageStatus() {
-        storageGranted = StoragePaths.hasAllFilesAccess(this)
-        if (storageGranted && savesFolderPath != null && saveFiles.isEmpty()) {
+        val granted = StoragePaths.hasAllFilesAccess(this)
+        val wasGranted = storageGranted
+        storageGranted = granted
+
+        if (!granted) {
+            if (savesFolderPath != null) {
+                statusText = "All files access is required to read saves."
+            }
+            return
+        }
+
+        if (!wasGranted || savesFolderPath == null) {
+            // Access is new (or a folder was never picked): look for the saves
+            // folder before asking the user to choose one.
+            locateSavesFolder()
+        } else if (saveFiles.isEmpty()) {
             scanSaves()
+        }
+    }
+
+    /**
+     * Finds the saves folder on shared storage. Falls back to the folder
+     * picker when nothing is found.
+     */
+    private fun locateSavesFolder() {
+        if (detectingFolder) return
+
+        val stored = savesFolderPath?.let { File(it) }
+        if (stored != null && stored.isDirectory) {
+            scanSaves()
+            return
+        }
+
+        detectingFolder = true
+        statusText = "Looking for your Skyrim saves…"
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { StoragePaths.detectSavesFolder() }
+            detectingFolder = false
+            if (found != null) {
+                log("Found saves folder: ${found.absolutePath}")
+                applySavesFolder(found.absolutePath)
+            } else {
+                savesFolderPath = null
+                statusText = "No saves folder found — choose one to continue."
+                log("No saves folder found automatically.")
+            }
         }
     }
 

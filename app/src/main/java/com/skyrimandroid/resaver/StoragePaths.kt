@@ -85,6 +85,70 @@ object StoragePaths {
         return null
     }
 
+    /** Directory names that never hold Skyrim saves and are slow or unreadable to walk. */
+    private val SKIP_DIRS = setOf(
+        "android", "data", "obb", "lost.dir", "system", "proc", "sys", "dev",
+        "whatsapp", "telegram", "download", "tmp", "cache", "code_cache"
+    )
+
+    private val KNOWN_SAVES_PATHS = listOf(
+        "Games/Recomps/Skyrim/port/save/Documents/My Games/Skyrim/Saves",
+        "Recomps/Skyrim/port/save/Documents/My Games/Skyrim/Saves",
+        "Games/Skyrim/Saves",
+        "Documents/My Games/Skyrim/Saves",
+        "Skyrim/Saves",
+        "Documents/My Games/Skyrim Special Edition/Saves"
+    )
+
+    private const val MAX_DEPTH = 7
+    private const val MAX_VISITED = 3000
+
+    /**
+     * Looks for the folder Skyrim writes saves to, without asking the user.
+     * Tries the usual port layouts first, then walks shared storage up to a
+     * bounded depth for a folder named "Saves" that actually holds a save.
+     * Returns null when nothing convincing is found.
+     */
+    fun detectSavesFolder(): File? {
+        val root = Environment.getExternalStorageDirectory()
+
+        for (relative in KNOWN_SAVES_PATHS) {
+            val candidate = File(root, relative)
+            if (candidate.isDirectory && containsSaves(candidate)) return candidate
+        }
+
+        var visited = 0
+        val queue = ArrayDeque<Pair<File, Int>>()
+        val roots = listOf("Documents", "Games", "Recomps", "Skyrim", "Download")
+        roots.forEach { queue.addLast(File(root, it) to 0) }
+        queue.addLast(root to 0)
+
+        var fallback: File? = null
+        while (queue.isNotEmpty() && visited < MAX_VISITED) {
+            val (dir, depth) = queue.removeFirst()
+            if (!dir.isDirectory || depth > MAX_DEPTH) continue
+            visited++
+
+            if (dir.name.equals("Saves", ignoreCase = true) && containsSaves(dir)) return dir
+            if (fallback == null && depth > 0 && containsSaves(dir)) fallback = dir
+
+            val children = dir.listFiles() ?: continue
+            for (child in children) {
+                if (!child.isDirectory) continue
+                if (child.name.startsWith(".")) continue
+                if (child.name.lowercase() in SKIP_DIRS) continue
+                queue.addLast(child to depth + 1)
+            }
+        }
+
+        return fallback
+    }
+
+    private fun containsSaves(dir: File): Boolean {
+        val files = dir.listFiles() ?: return false
+        return files.any { it.isFile && it.name.endsWith(".ess", ignoreCase = true) }
+    }
+
     fun persistPermission(context: Context, uri: Uri) {
         try {
             context.contentResolver.takePersistableUriPermission(

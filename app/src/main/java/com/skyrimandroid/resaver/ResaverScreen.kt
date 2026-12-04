@@ -54,6 +54,7 @@ fun ResaverScreen(
     statusText: String,
     logText: String,
     onGrantStorage: () -> Unit,
+    onChooseFolder: () -> Unit,
     onSelectSave: (Int) -> Unit,
     onOptionsChange: (CleanOptions) -> Unit,
     onOpenScripts: () -> Unit,
@@ -114,10 +115,22 @@ fun ResaverScreen(
         )
 
         if (savesFolderPath == null) {
-            SuiteEmptyState(
-                title = "No saves folder selected",
-                body = "Open the gear and choose the folder that holds your Skyrim .ess files."
-            )
+            if (storageGranted) {
+                SuiteEmptyState(
+                    title = "No saves folder found",
+                    body = "ReSaver could not find your Skyrim saves on its own. Choose the folder that holds your .ess files."
+                )
+                SuiteSecondaryButton(
+                    text = "Choose saves folder",
+                    onClick = onChooseFolder,
+                    enabled = !busy
+                )
+            } else {
+                SuiteEmptyState(
+                    title = "All files access needed first",
+                    body = "Grant access above and ReSaver will look for your saves folder on its own."
+                )
+            }
         } else if (saveFiles.isEmpty() && storageGranted) {
             SuiteEmptyState(
                 title = "No saves found",

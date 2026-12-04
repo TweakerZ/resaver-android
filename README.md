@@ -39,10 +39,11 @@ am start -a com.skyrimandroid.resaver.action.OPEN -p com.skyrimandroid.resaver
 
 In the app:
 
-1. Open the gear button, pick your saves folder with the system folder picker, or paste the path manually.
-2. Select a save from the dropdown. The summary, contents and cleanup counts are read from the file.
-3. Tick the cleanup categories you want. Open **Scripts** if you need to remove a specific mod's scripts.
-4. **Clean and save** rewrites the save and reports the counts that changed, plus the backup filename.
+1. On first launch ReSaver asks for all files access before anything else. Once granted it looks for your saves folder on its own (the common port layouts first, then a bounded walk of shared storage).
+2. If it finds the folder, the newest save loads straight away. If not, tap **Choose saves folder** and pick it with the system folder picker, or open the gear and paste the path manually.
+3. Select a save from the dropdown. The summary, contents and cleanup counts are read from the file.
+4. Tick the cleanup categories you want. Open **Scripts** if you need to remove a specific mod's scripts.
+5. **Clean and save** rewrites the save and reports the counts that changed, plus the backup filename.
 
 Cleaning is destructive to stale data by design. Keep a copy of any save you care about, and check the log line for the backup file if you need to roll back.
 
