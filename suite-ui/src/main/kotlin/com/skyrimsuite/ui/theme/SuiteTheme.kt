@@ -13,13 +13,17 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -158,15 +162,45 @@ val SuiteMonoTextStyle: TextStyle = TextStyle(
 )
 
 /**
+ * Suite-wide layout scale.
+ *
+ * Everything the suite draws is sized in density-independent pixels, so
+ * multiplying the composition's density by this factor shrinks the whole UI —
+ * type, padding, corner radii and touch targets together — without touching a
+ * single component. 0.85 keeps a little more content on screen than the stock
+ * scale while staying comfortably readable.
+ */
+const val SuiteUiScale: Float = 0.85f
+
+/**
+ * The density the suite draws at, i.e. the system density multiplied by
+ * [SuiteUiScale].
+ *
+ * Compose dialogs, popups and modal bottom sheets are composed in their own
+ * window, and that window re-provides [androidx.compose.ui.platform.LocalDensity]
+ * from its own context. The theme's density override therefore stops at the
+ * window boundary and a bottom sheet or dialog would render at full size.
+ * A plain composition local like this one *is* inherited across that boundary,
+ * so window content can re-apply it with
+ * [com.skyrimsuite.ui.SuiteScaledContainer].
+ */
+val LocalSuiteDensity = staticCompositionLocalOf { Density(1f, 1f) }
+
+/**
  * Suite theme.
  *
  * Dynamic colour is ON by default on Android 12+ (Material You). Callers that
  * need the fallback identity pass [dynamicColor] = false.
+ *
+ * [uiScale] is applied by overriding the composition's density, so system
+ * window insets still reserve their real physical size (they are reported in
+ * pixels and converted with the scaled density).
  */
 @Composable
 fun SkyrimSuiteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    uiScale: Float = SuiteUiScale,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -193,12 +227,27 @@ fun SkyrimSuiteTheme(
         }
     }
 
+    val baseDensity = LocalDensity.current
+    val suiteDensity = if (uiScale == 1f) {
+        baseDensity
+    } else {
+        Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale)
+    }
+
     MaterialTheme(
         colorScheme = colorScheme,
         typography = SuiteTypography,
-        shapes = SuiteShapes,
-        content = content
-    )
+        shapes = SuiteShapes
+    ) {
+        // LocalSuiteDensity survives into dialog/sheet windows; LocalDensity is
+        // what this window actually measures with.
+        CompositionLocalProvider(
+            LocalSuiteDensity provides suiteDensity,
+            LocalDensity provides suiteDensity
+        ) {
+            content()
+        }
+    }
 }
 
 /** Convenience alias so app code reads naturally at call sites. */
@@ -206,5 +255,11 @@ fun SkyrimSuiteTheme(
 fun SuiteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    uiScale: Float = SuiteUiScale,
     content: @Composable () -> Unit
-) = SkyrimSuiteTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
+) = SkyrimSuiteTheme(
+    darkTheme = darkTheme,
+    dynamicColor = dynamicColor,
+    uiScale = uiScale,
+    content = content
+)

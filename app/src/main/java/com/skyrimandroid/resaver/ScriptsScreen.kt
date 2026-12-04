@@ -3,6 +3,7 @@ package com.skyrimandroid.resaver
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -63,84 +64,90 @@ fun ScriptsScreen(
             .toList()
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            SuiteTopBar(
-                title = "Scripts",
-                subtitle = "${rows.size} definitions · ${rows.count { it.flagged }} flagged"
-            )
-        },
-        bottomBar = {
-            SuiteBottomBar(
-                primary = SuiteBarAction(label = "Apply selection", onClick = onBack),
-                secondary = listOf(
-                    SuiteBarAction(
-                        label = "Clear (${selected.size})",
-                        onClick = onClear,
-                        enabled = selected.isNotEmpty()
-                    ),
-                    SuiteBarAction(label = "Back", onClick = onBack)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Landscape / short windows: collapse the action bar to one row.
+        val compact = maxHeight < 620.dp
+
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            topBar = {
+                SuiteTopBar(
+                    title = "Scripts",
+                    subtitle = "${rows.size} definitions · ${rows.count { it.flagged }} flagged"
                 )
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SuiteChipRow(
-                    listOf(
-                        SuiteChip("${rows.size} scripts"),
-                        SuiteChip("${rows.count { it.flagged }} flagged", SuiteChipTone.Warning),
-                        SuiteChip("${selected.size} selected", if (selected.isEmpty()) SuiteChipTone.Neutral else SuiteChipTone.Positive)
+            },
+            bottomBar = {
+                SuiteBottomBar(
+                    compact = compact,
+                    primary = SuiteBarAction(label = "Apply selection", onClick = onBack),
+                    secondary = listOf(
+                        SuiteBarAction(
+                            label = "Clear (${selected.size})",
+                            onClick = onClear,
+                            enabled = selected.isNotEmpty()
+                        ),
+                        SuiteBarAction(label = "Back", onClick = onBack)
                     )
                 )
-                SuiteTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    label = "Filter by name"
-                )
-                SuiteDropdown(
-                    title = "Show",
-                    options = listOf("All scripts", "Problem scripts", "Selected only"),
-                    selectedIndex = filterIndex,
-                    onSelect = onFilterChange
-                )
-                Text(
-                    text = "Selected scripts are removed with every instance that uses them. " +
-                        "Use this when a mod was uninstalled and left scripts behind.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-
-            if (filtered.isEmpty()) {
-                SuiteEmptyState(
-                    title = "No matching scripts",
-                    body = if (rows.isEmpty()) "This save has no script definitions." else "Change the filter or search text."
-                )
-            } else {
-                LazyColumn(
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .padding(horizontal = 20.dp),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(filtered, key = { it.name }) { row ->
-                        ScriptRowItem(
-                            row = row,
-                            checked = selected.contains(row.name),
-                            onToggle = { onToggle(row.name) }
+                    SuiteChipRow(
+                        listOf(
+                            SuiteChip("${rows.size} scripts"),
+                            SuiteChip("${rows.count { it.flagged }} flagged", SuiteChipTone.Warning),
+                            SuiteChip("${selected.size} selected", if (selected.isEmpty()) SuiteChipTone.Neutral else SuiteChipTone.Positive)
                         )
+                    )
+                    SuiteTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        label = "Filter by name"
+                    )
+                    SuiteDropdown(
+                        title = "Show",
+                        options = listOf("All scripts", "Problem scripts", "Selected only"),
+                        selectedIndex = filterIndex,
+                        onSelect = onFilterChange
+                    )
+                    Text(
+                        text = "Selected scripts are removed with every instance that uses them. " +
+                            "Use this when a mod was uninstalled and left scripts behind.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    SuiteEmptyState(
+                        title = "No matching scripts",
+                        body = if (rows.isEmpty()) "This save has no script definitions." else "Change the filter or search text."
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filtered, key = { it.name }) { row ->
+                            ScriptRowItem(
+                                row = row,
+                                checked = selected.contains(row.name),
+                                onToggle = { onToggle(row.name) }
+                            )
+                        }
                     }
                 }
             }
